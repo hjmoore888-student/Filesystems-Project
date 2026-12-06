@@ -17,23 +17,18 @@ def Connect():
 
 
 def Close():
-    global db, mycursor
-    if db is not None:
-        db.rollback()
-        if mycursor is not None:
-            mycursor.close()
-        db.close()
-        db = None
-        mycursor = None
+    db.rollback()
+    mycursor.close()
+    db.close()
 
 
 def Visit_Exists(visit_id):
-    mycursor.execute("SELECT VisitID FROM Visit WHERE VisitID = %s", (visit_id,))
+    mycursor.execute('SELECT VisitID FROM Visit WHERE VisitID = %s', (visit_id,))
     return len(mycursor.fetchall()) > 0
 
 
 def Diagnosis_Exists(diagnosis_id):
-    mycursor.execute("SELECT DiagnosisID FROM Diagnosis WHERE DiagnosisID = %s", (diagnosis_id,))
+    mycursor.execute('SELECT DiagnosisID FROM Diagnosis WHERE DiagnosisID = %s', (diagnosis_id,))
     return len(mycursor.fetchall()) > 0
 
 
@@ -50,27 +45,33 @@ def Login(username, password):
     return None, None
 
 
-PATIENT = 'NOT EXISTS (SELECT 1 FROM Staff s WHERE s.SSN = p.SSN) AND NOT EXISTS (SELECT 1 FROM Provider pr WHERE pr.SSN = p.SSN)'
-
-
 def Search_Patient(value):
-    mycursor.execute('SELECT p.*, ph.PhoneNumber FROM Person p LEFT JOIN Person_Phone ph ON p.SSN = ph.SSN WHERE ' + PATIENT + ' AND (p.SSN = %s OR p.Name LIKE %s)', (value, '%' + value + '%'))
+    mycursor.execute("""
+        SELECT Person.*, Person_Phone.PhoneNumber
+        FROM Person
+        LEFT JOIN Person_Phone ON Person.SSN = Person_Phone.SSN
+        WHERE Person.SSN NOT IN (SELECT SSN FROM Staff)
+        AND Person.SSN NOT IN (SELECT SSN FROM Provider)
+        AND (Person.SSN = %s OR Person.Name LIKE %s)
+        """, (value, '%' + value + '%'))
     return mycursor.fetchall()
 
 
 def Is_Patient(ssn):
-    mycursor.execute('SELECT p.SSN FROM Person p WHERE p.SSN = %s AND ' + PATIENT, (ssn,))
-    rows = mycursor.fetchall()
-    if len(rows) > 0:
-        return True
-    else:
-        return False
+    mycursor.execute("""
+        SELECT SSN
+        FROM Person
+        WHERE SSN = %s
+        AND SSN NOT IN (SELECT SSN FROM Staff)
+        AND SSN NOT IN (SELECT SSN FROM Provider)
+        """, (ssn,))
+    return len(mycursor.fetchall()) > 0
 
 
 def Add_Patient(name, dob, street, city, state, zip_code, ssn, phone):
-    mycursor.execute("INSERT INTO Person (Name, DOB, Street, City, State, Zip, SSN) VALUES (%s,%s,%s,%s,%s,%s,%s)", (name, dob, street, city, state, zip_code, ssn))
+    mycursor.execute('INSERT INTO Person (Name, DOB, Street, City, State, Zip, SSN) VALUES (%s,%s,%s,%s,%s,%s,%s)', (name, dob, street, city, state, zip_code, ssn))
     if phone:
-        mycursor.execute("INSERT INTO Person_Phone VALUES (%s,%s)", (ssn, phone))
+        mycursor.execute('INSERT INTO Person_Phone VALUES (%s,%s)', (ssn, phone))
     db.commit()
 
 
@@ -92,16 +93,6 @@ def Add_Recommendation(diagnosis_id, recommendation_id, referral):
     db.commit()
 
 
-RECORDS_FROM = '''FROM Person p JOIN Visit v ON p.SSN=v.SSN
- LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
- LEFT JOIN Diagnosis d ON vd.DiagnosisID=d.DiagnosisID
- LEFT JOIN Department dep ON v.DepartmentID=dep.DepartmentID
- LEFT JOIN Department_Hospital dh ON dep.DepartmentID=dh.DepartmentID
- LEFT JOIN Hospital h ON dh.HospitalID=h.HospitalID'''
-
-RECORDS = '''SELECT p.SSN, p.Name, v.VisitID, v.VisitDate, d.DiagnosisID, d.DiagnosisName,
- dep.DeptName, h.HospitalName ''' + RECORDS_FROM
-
 def Filter_Column(criteria):
     if criteria == '1':
         return 'v.VisitDate'
@@ -116,21 +107,35 @@ def Filter_Column(criteria):
 
 
 def Search_Filter(criteria, value):
-    mycursor.execute(RECORDS + ' WHERE ' + Filter_Column(criteria) + ' = %s', (value,))
+    mycursor.execute("""
+        SELECT p.SSN, p.Name, v.VisitID, v.VisitDate, d.DiagnosisID, d.DiagnosisName, dep.DeptName, h.HospitalName
+        FROM Person p
+        JOIN Visit v ON p.SSN=v.SSN
+        LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
+        LEFT JOIN Diagnosis d ON vd.DiagnosisID=d.DiagnosisID
+        LEFT JOIN Department dep ON v.DepartmentID=dep.DepartmentID
+        LEFT JOIN Department_Hospital dh ON dep.DepartmentID=dh.DepartmentID
+        LEFT JOIN Hospital h ON dh.HospitalID=h.HospitalID
+        """ + ' WHERE ' + Filter_Column(criteria) + ' = %s', (value,))
     return mycursor.fetchall()
 
 
 def View_Patient_History(ssn):
-    mycursor.execute('''SELECT p.SSN,p.Name,v.VisitID,v.VisitDate,vr.ReasonForVisit,d.DiagnosisName,d.Description,
-      r.RecommendationID,rr.Referral,dep.DeptName,h.HospitalName FROM Person p JOIN Visit v ON p.SSN=v.SSN
-      LEFT JOIN Visit_Reason vr ON v.VisitID=vr.VisitID
-      LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
-      LEFT JOIN Diagnosis d ON vd.DiagnosisID=d.DiagnosisID
-      LEFT JOIN Recommendation r ON d.DiagnosisID=r.DiagnosisID
-      LEFT JOIN Recommendation_Referral rr ON r.DiagnosisID=rr.DiagnosisID AND r.RecommendationID=rr.RecommendationID
-      LEFT JOIN Department dep ON v.DepartmentID=dep.DepartmentID
-      LEFT JOIN Department_Hospital dh ON dep.DepartmentID=dh.DepartmentID
-      LEFT JOIN Hospital h ON dh.HospitalID=h.HospitalID WHERE v.SSN=%s ORDER BY v.VisitDate''', (ssn,))
+    mycursor.execute("""
+        SELECT p.SSN,p.Name,v.VisitID,v.VisitDate,vr.ReasonForVisit,d.DiagnosisName,d.Description, r.RecommendationID,rr.Referral,dep.DeptName,h.HospitalName
+        FROM Person p
+        JOIN Visit v ON p.SSN=v.SSN
+        LEFT JOIN Visit_Reason vr ON v.VisitID=vr.VisitID
+        LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
+        LEFT JOIN Diagnosis d ON vd.DiagnosisID=d.DiagnosisID
+        LEFT JOIN Recommendation r ON d.DiagnosisID=r.DiagnosisID
+        LEFT JOIN Recommendation_Referral rr ON r.DiagnosisID=rr.DiagnosisID AND r.RecommendationID=rr.RecommendationID
+        LEFT JOIN Department dep ON v.DepartmentID=dep.DepartmentID
+        LEFT JOIN Department_Hospital dh ON dep.DepartmentID=dh.DepartmentID
+        LEFT JOIN Hospital h ON dh.HospitalID=h.HospitalID
+        WHERE v.SSN=%s
+        ORDER BY v.VisitDate
+        """, (ssn,))
     visits = mycursor.fetchall()
     mycursor.execute('SELECT pr.* FROM Person p JOIN Patient_Records pr ON p.SSN=pr.SSN WHERE p.SSN=%s', (ssn,))
     records = mycursor.fetchall()
@@ -210,9 +215,26 @@ def Delete_Record(choice, identifier):
 def Sort_Group_Records(criteria, group):
     column = Filter_Column(criteria)
     if group:
-        mycursor.execute('SELECT '+column+' AS GroupValue, COUNT(DISTINCT v.VisitID) AS VisitCount '+RECORDS_FROM+' GROUP BY '+column)
+        mycursor.execute('SELECT ' + column + ' AS GroupValue, COUNT(DISTINCT v.VisitID) AS VisitCount ' + """
+            FROM Person p
+            JOIN Visit v ON p.SSN=v.SSN
+            LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
+            LEFT JOIN Diagnosis d ON vd.DiagnosisID=d.DiagnosisID
+            LEFT JOIN Department dep ON v.DepartmentID=dep.DepartmentID
+            LEFT JOIN Department_Hospital dh ON dep.DepartmentID=dh.DepartmentID
+            LEFT JOIN Hospital h ON dh.HospitalID=h.HospitalID
+            """ + ' GROUP BY ' + column)
         return mycursor.fetchall()
-    mycursor.execute(RECORDS+' ORDER BY '+column)
+    mycursor.execute("""
+        SELECT p.SSN, p.Name, v.VisitID, v.VisitDate, d.DiagnosisID, d.DiagnosisName, dep.DeptName, h.HospitalName
+        FROM Person p
+        JOIN Visit v ON p.SSN=v.SSN
+        LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
+        LEFT JOIN Diagnosis d ON vd.DiagnosisID=d.DiagnosisID
+        LEFT JOIN Department dep ON v.DepartmentID=dep.DepartmentID
+        LEFT JOIN Department_Hospital dh ON dep.DepartmentID=dh.DepartmentID
+        LEFT JOIN Hospital h ON dh.HospitalID=h.HospitalID
+        """ + ' ORDER BY ' + column)
     return mycursor.fetchall()
 
 
@@ -227,31 +249,61 @@ def Import_Data(rows):
 
 
 def Export_Data(ssn='', visit_id=''):
-    mycursor.execute(RECORDS+' WHERE (%s = \'\' OR p.SSN=%s) AND (%s = \'\' OR v.VisitID=%s)', (ssn,ssn,visit_id,visit_id))
+    mycursor.execute("""
+        SELECT p.SSN, p.Name, v.VisitID, v.VisitDate, d.DiagnosisID, d.DiagnosisName, dep.DeptName, h.HospitalName
+        FROM Person p
+        JOIN Visit v ON p.SSN=v.SSN
+        LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
+        LEFT JOIN Diagnosis d ON vd.DiagnosisID=d.DiagnosisID
+        LEFT JOIN Department dep ON v.DepartmentID=dep.DepartmentID
+        LEFT JOIN Department_Hospital dh ON dep.DepartmentID=dh.DepartmentID
+        LEFT JOIN Hospital h ON dh.HospitalID=h.HospitalID
+        WHERE (%s = '' OR p.SSN = %s)
+        AND (%s = '' OR v.VisitID = %s)
+        """, (ssn,ssn,visit_id,visit_id))
     return mycursor.fetchall()
 
 
 def Search_Hospital(value):
-    mycursor.execute('''SELECT h.HospitalID,h.HospitalName,d.DepartmentID,d.DeptName FROM Hospital h
-      LEFT JOIN Department_Hospital dh ON h.HospitalID=dh.HospitalID LEFT JOIN Department d ON dh.DepartmentID=d.DepartmentID
-      WHERE CAST(h.HospitalID AS CHAR)=%s OR h.HospitalName LIKE %s''', (value,'%'+value+'%'))
+    mycursor.execute("""
+        SELECT h.HospitalID,h.HospitalName,d.DepartmentID,d.DeptName
+        FROM Hospital h
+        LEFT JOIN Department_Hospital dh ON h.HospitalID=dh.HospitalID
+        LEFT JOIN Department d ON dh.DepartmentID=d.DepartmentID
+        WHERE CAST(h.HospitalID AS CHAR)=%s OR h.HospitalName LIKE %s
+        """, (value,'%'+value+'%'))
     return mycursor.fetchall()
 
 
 def Search_Provider(value):
-    mycursor.execute('''SELECT p.Name,pr.ProviderID,pr.Specialty,d.DeptName FROM Provider pr JOIN Person p ON pr.SSN=p.SSN
-      LEFT JOIN Department d ON pr.DepartmentID=d.DepartmentID WHERE CAST(pr.ProviderID AS CHAR)=%s OR pr.Specialty LIKE %s''', (value,'%'+value+'%'))
+    mycursor.execute("""
+        SELECT p.Name,pr.ProviderID,pr.Specialty,d.DeptName
+        FROM Provider pr
+        JOIN Person p ON pr.SSN=p.SSN
+        LEFT JOIN Department d ON pr.DepartmentID=d.DepartmentID
+        WHERE CAST(pr.ProviderID AS CHAR)=%s OR pr.Specialty LIKE %s
+        """, (value,'%'+value+'%'))
     return mycursor.fetchall()
 
 
 def Count_Department_Visits(department='', hospital=''):
-    mycursor.execute('''SELECT d.DepartmentID,d.DeptName,COUNT(v.VisitID) AS NumberOfVisits FROM Department d
-      LEFT JOIN Visit v ON d.DepartmentID=v.DepartmentID WHERE (%s='' OR d.DepartmentID=%s)
-      AND (%s='' OR EXISTS (SELECT 1 FROM Department_Hospital dh WHERE dh.DepartmentID=d.DepartmentID AND dh.HospitalID=%s))
-      GROUP BY d.DepartmentID,d.DeptName''', (department,department,hospital,hospital))
+    mycursor.execute("""
+        SELECT d.DepartmentID,d.DeptName,COUNT(v.VisitID) AS NumberOfVisits
+        FROM Department d
+        LEFT JOIN Visit v ON d.DepartmentID=v.DepartmentID
+        WHERE (%s='' OR d.DepartmentID=%s) AND (%s='' OR EXISTS (SELECT 1
+        FROM Department_Hospital dh
+        WHERE dh.DepartmentID=d.DepartmentID AND dh.HospitalID=%s))
+        GROUP BY d.DepartmentID,d.DeptName
+        """, (department,department,hospital,hospital))
     return mycursor.fetchall()
 
 
 def Find_Visit_Date_Range(ssn):
-    mycursor.execute('SELECT MIN(v.VisitDate) AS FirstVisit, MAX(v.VisitDate) AS LastVisit FROM Person p JOIN Visit v ON p.SSN=v.SSN WHERE p.SSN=%s', (ssn,))
+    mycursor.execute("""
+        SELECT MIN(v.VisitDate) AS FirstVisit, MAX(v.VisitDate) AS LastVisit
+        FROM Person p
+        JOIN Visit v ON p.SSN=v.SSN
+        WHERE p.SSN=%s
+        """, (ssn,))
     return mycursor.fetchall()
