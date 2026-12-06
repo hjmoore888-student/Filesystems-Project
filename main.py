@@ -2,10 +2,10 @@ import Queries as sq
 import mysql.connector
 import csv
 
-logged_in = False
-Provider = False
-Staff = False
-login_ssn = None
+loggedIn = False
+provider = False
+staff = False
+loginSsn = None
 
 
 def display(rows):
@@ -15,81 +15,81 @@ def display(rows):
         print(' | '.join('{}: {}'.format(key, value) for key, value in row.items()))
 
 
-def Login():
-    global logged_in, Provider, Staff, login_ssn
+def login():
+    global loggedIn, provider, staff, loginSsn
     username = input('Please enter your username: ')
     password = input('Please enter your password: ')
-    role, login_ssn = sq.Login(username, password)
+    role, loginSsn = sq.login(username, password)
     if role == 'Provider':
-        Provider = True
-        logged_in = True
+        provider = True
+        loggedIn = True
     elif role == 'Staff':
-        Staff = True
-        logged_in = True
+        staff = True
+        loggedIn = True
     else:
         print('Invalid username or password.')
 
 
-def Add_Patient():
-    if logged_in == True:
+def createPatient():
+    if loggedIn == True:
         name = input('Please enter patient name: ')
-        dob = input('Please enter DOB (YYYY-MM-DD): ')
+        dob = input('Please enter Date of Birth (YYYY-MM-DD): ')
         street = input('Please enter street: ')
         city = input('Please enter city: ')
         state = input('Please enter state: ')
-        zip_code = input('Please enter ZIP: ')
+        zip = input('Please enter Zip: ')
         ssn = input('Please enter SSN: ')
-        phone = input('Please enter phone number: ')
-        sq.Add_Patient(name, dob, street, city, state, zip_code, ssn, phone)
+        phone = input('Please enter Primary Phone: ')
+        sq.createPatient(name, dob, street, city, state, zip, ssn, phone)
         print('Patient added.')
 
 
-def Add_Visit():
-    if logged_in == True:
+def createVisit():
+    if loggedIn == True:
         ssn = input('Please enter patient SSN: ')
-        if sq.Is_Patient(ssn):
-            visit_id = int(input('Please enter Visit ID: '))
-            department = int(input('Please enter Department ID: '))
-            date = input('Please enter visit date (YYYY-MM-DD): ')
-            reason = input('Please enter reason for visit: ')
-            sq.Add_Visit(visit_id, date, ssn, department, reason)
+        if sq.isPatient(ssn):
+            visitId = int(input('Please enter Visit ID: '))
+            departmentId = int(input('Please enter Department ID: '))
+            visitDate = input('Please enter visit date (YYYY-MM-DD): ')
+            reasonForVisit = input('Please enter Reason for Visit: ')
+            sq.createVisit(visitId, visitDate, ssn, departmentId, reasonForVisit)
             print('Visit added.')
         else:
             print('Patient not found.')
 
 
-def Add_Diagnosis():
-    if logged_in == True:
-        visit_id = int(input('Please enter Visit ID: '))
-        if sq.Visit_Exists(visit_id):
-            diagnosis_id = int(input('Please enter Diagnosis ID: '))
+def addDiagnosis():
+    if loggedIn == True:
+        visitId = int(input('Please enter Visit ID: '))
+        if sq.visitExists(visitId):
+            diagnosisId = int(input('Please enter Diagnosis ID: '))
             name = input('Please enter diagnosis name: ')
             description = input('Please enter description: ')
-            sq.Add_Diagnosis(visit_id, diagnosis_id, name, description)
+            sq.addDiagnosis(visitId, diagnosisId, name, description)
             print('Diagnosis added.')
         else:
             print('Visit not found.')
 
 
-def Add_Recommendation():
-    if logged_in == True:
-        diagnosis_id = int(input('Please enter Diagnosis ID: '))
-        if sq.Diagnosis_Exists(diagnosis_id):
-            recommendation_id = int(input('Please enter Recommendation ID: '))
-            referral = input('Please enter referral: ')
-            sq.Add_Recommendation(diagnosis_id, recommendation_id, referral)
+def addRecommendation():
+    if loggedIn == True:
+        diagnosisId = int(input('Please enter Diagnosis ID: '))
+        if sq.diagnosisExists(diagnosisId):
+            recommendationId = int(input('Please enter Recommendation ID: '))
+            referral = input('Please enter recommendation referral: ')
+            sq.addRecommendation(diagnosisId, recommendationId, referral)
             print('Recommendation added.')
         else:
             print('Diagnosis not found.')
 
 
-def Search_Patient():
-    if logged_in == True:
-        value = input('Please enter patient SSN or name: ')
-        display(sq.Search_Patient(value))
+def searchPatients():
+    if loggedIn == True:
+        q = input('Please enter Name or SSN: ')
+        display(sq.searchPatients(q))
 
 
-def Filter_Choice():
+def filterChoice():
     print('1. Visit Date\n2. Diagnosis Name\n3. Department Name\n4. Hospital Name\n0. Exit')
     choice = input('Please choose an attribute: ')
     while choice not in ('0', '1', '2', '3', '4'):
@@ -97,20 +97,20 @@ def Filter_Choice():
     return choice
 
 
-def Search_Filter():
-    if logged_in == True:
-        choice = Filter_Choice()
+def searchFilter():
+    if loggedIn == True:
+        choice = filterChoice()
         if choice != '0':
             value = input('Please enter filter value: ')
-            display(sq.Search_Filter(choice, value))
+            display(sq.searchFilter(choice, value))
 
 
-def View_Patient_History():
-    if logged_in == True:
+def viewPatientHistory():
+    if loggedIn == True:
         ssn = input('Please enter patient SSN: ')
-        if sq.Is_Patient(ssn):
-            visits, records = sq.View_Patient_History(ssn)
-            print('Visit history:')
+        if sq.isPatient(ssn):
+            visits, records = sq.viewPatientHistory(ssn)
+            print('Visits:')
             display(visits)
             print('Patient records:')
             display(records)
@@ -118,30 +118,30 @@ def View_Patient_History():
             print('Patient not found.')
 
 
-def Add_Patient_Record():
-    if logged_in == True:
+def addPatientRecord():
+    if loggedIn == True:
         ssn = input('Please enter patient SSN: ')
-        record_id = int(input('Please enter Record ID: '))
-        date = input('Please enter record date (YYYY-MM-DD): ')
+        recordId = int(input('Please enter Record ID: '))
+        recordDate = input('Please enter record date (YYYY-MM-DD): ')
         notes = input('Please enter notes: ')
-        sq.Add_Patient_Record(record_id, date, notes, ssn)
+        sq.addPatientRecord(recordId, recordDate, notes, ssn)
         print('Patient record added.')
 
 
-def Update_Patient_Record():
-    if logged_in == True:
-        if Staff == False:
+def updatePatientRecord():
+    if loggedIn == True:
+        if staff == False:
             print('Only staff can update records through this option.')
             return
-        staff_id = int(input('Please enter your Staff ID: '))
-        record_id = int(input('Please enter Record ID: '))
-        date = input('Please enter updated record date (YYYY-MM-DD): ')
+        staffId = int(input('Please enter your Staff ID: '))
+        recordId = int(input('Please enter Record ID: '))
+        recordDate = input('Please enter updated record date (YYYY-MM-DD): ')
         notes = input('Please enter updated notes: ')
-        sq.Update_Patient_Record(staff_id, record_id, date, notes, login_ssn)
+        sq.updatePatientRecord(staffId, recordId, recordDate, notes, loginSsn)
         print('Record updated.')
 
 
-def Record_Choice():
+def recordChoice():
     print('1. Patient\n2. Visit\n3. Diagnosis\n4. Patient Records\n0. Exit')
     choice = input('Please choose a record type: ')
     while choice not in ('0', '1', '2', '3', '4'):
@@ -149,9 +149,9 @@ def Record_Choice():
     return choice
 
 
-def Edit_Record():
-    if logged_in == True:
-        choice = Record_Choice()
+def editRecord():
+    if loggedIn == True:
+        choice = recordChoice()
         if choice == '0':
             return
         identifier = input('Please enter SSN or record ID: ')
@@ -164,19 +164,19 @@ def Edit_Record():
         elif choice == '3':
             print('DiagnosisName, Description')
         elif choice == '4':
-            if not Staff:
+            if not staff:
                 print('Only staff can edit patient records.')
                 return
             print('RecordDate, Notes')
         attribute = input('Please enter attribute to edit: ')
         value = input('Please enter new value: ')
-        sq.Edit_Record(choice, identifier, attribute, value, login_ssn)
+        sq.editRecord(choice, identifier, attribute, value, loginSsn)
         print('Edit completed.')
 
 
-def Delete_Record():
-    if logged_in == True:
-        choice = Record_Choice()
+def deleteRecord():
+    if loggedIn == True:
+        choice = recordChoice()
         if choice == '0':
             return
         identifier = input('Please enter SSN or record ID: ')
@@ -184,40 +184,40 @@ def Delete_Record():
             identifier = int(identifier)
         confirm = input('Delete this record and its dependent relationships? (y/n): ')
         if confirm.lower() == 'y':
-            sq.Delete_Record(choice, identifier)
+            sq.deleteRecord(choice, identifier)
             print('Delete completed.')
 
 
-def Sort_Group_Records():
-    if logged_in == True:
-        choice = Filter_Choice()
+def sortGroupRecords():
+    if loggedIn == True:
+        choice = filterChoice()
         if choice != '0':
             operation = input('Enter 1 to sort or 2 to group: ')
             if operation in ('1', '2'):
-                display(sq.Sort_Group_Records(choice, operation == '2'))
+                display(sq.sortGroupRecords(choice, operation == '2'))
             else:
                 print('Invalid operation.')
 
 
-def Import_Data():
-    if logged_in == True:
+def importData():
+    if loggedIn == True:
         filename = input('Please enter CSV filename: ')
         with open(filename, newline='', encoding='utf-8-sig') as file:
             rows = list(csv.DictReader(file))
         if not rows:
             print('File contains no records.')
             return
-        sq.Import_Data(rows)
+        sq.importData(rows)
         print('Data imported.')
 
 
-def Export_Data():
-    if logged_in == True:
+def exportData():
+    if loggedIn == True:
         ssn = input('Please enter patient SSN (blank for all): ')
-        visit_id = input('Please enter Visit ID (blank for all): ')
-        if visit_id:
-            visit_id = str(int(visit_id))
-        rows = sq.Export_Data(ssn, visit_id)
+        visitId = input('Please enter Visit ID (blank for all): ')
+        if visitId:
+            visitId = str(int(visitId))
+        rows = sq.exportData(ssn, visitId)
         if rows:
             filename = input('Please enter output CSV filename: ')
             with open(filename, 'w', newline='', encoding='utf-8') as file:
@@ -229,39 +229,39 @@ def Export_Data():
             print('No matching records found.')
 
 
-def Search_Hospital():
-    if logged_in == True:
+def searchHospital():
+    if loggedIn == True:
         value = input('Please enter Hospital ID or hospital name: ')
-        display(sq.Search_Hospital(value))
+        display(sq.searchHospital(value))
 
 
-def Search_Provider():
-    if logged_in == True:
+def searchProvider():
+    if loggedIn == True:
         value = input('Please enter Provider ID or specialty: ')
-        display(sq.Search_Provider(value))
+        display(sq.searchProvider(value))
 
 
-def Logout():
-    global logged_in, Provider, Staff, login_ssn
-    logged_in = False
-    Provider = False
-    Staff = False
-    login_ssn = None
+def logout():
+    global loggedIn, provider, staff, loginSsn
+    loggedIn = False
+    provider = False
+    staff = False
+    loginSsn = None
     print('Logged out.')
 
 
-def Count_Department_Visits():
-    if logged_in == True:
-        department = input('Please enter Department ID (blank for all): ')
-        hospital = input('Please enter Hospital ID (blank for all): ')
-        display(sq.Count_Department_Visits(department, hospital))
+def countDepartmentVisits():
+    if loggedIn == True:
+        departmentId = input('Please enter Department ID (blank for all): ')
+        hospitalId = input('Please enter Hospital ID (blank for all): ')
+        display(sq.countDepartmentVisits(departmentId, hospitalId))
 
 
-def Find_Visit_Date_Range():
-    if logged_in == True:
+def findVisitDateRange():
+    if loggedIn == True:
         ssn = input('Please enter patient SSN: ')
-        if sq.Is_Patient(ssn):
-            display(sq.Find_Visit_Date_Range(ssn))
+        if sq.isPatient(ssn):
+            display(sq.findVisitDateRange(ssn))
         else:
             print('Patient not found.')
 
@@ -269,43 +269,43 @@ def Find_Visit_Date_Range():
 def menu():
     while True:
         try:
-            if logged_in == False:
+            if loggedIn == False:
                 print('\n1. Login\n0. Exit')
                 choice = input('Please choose an option: ')
                 if choice == '0':
                     return
                 if choice == '1':
-                    Login()
+                    login()
                 continue
-            print('\n1. Add Patient\n2. Add Visit\n3. Add Diagnosis\n4. Add Recommendation')
-            print('5. Search Patient\n6. Search Filter\n7. View Patient History\n8. Add Patient Record')
+            print('\n1. Create Patient\n2. Add Visit\n3. Add Diagnosis\n4. Add Recommendation')
+            print('5. Search for Previous Patient\n6. Search Filter\n7. View Visits and Patient Records\n8. Add Patient Record')
             print('9. Update Patient Record\n10. Edit Record\n11. Delete Record\n12. Sort / Group Records')
             print('13. Import Data\n14. Export Data\n15. Search Hospital\n16. Search Provider')
             print('17. Count Department Visits\n18. Find Visit Date Range\n19. Logout\n0. Exit')
             choice = input('Please choose an option: ')
             match choice:
                 case '0':
-                    Logout()
+                    logout()
                     return
-                case '1': Add_Patient()
-                case '2': Add_Visit()
-                case '3': Add_Diagnosis()
-                case '4': Add_Recommendation()
-                case '5': Search_Patient()
-                case '6': Search_Filter()
-                case '7': View_Patient_History()
-                case '8': Add_Patient_Record()
-                case '9': Update_Patient_Record()
-                case '10': Edit_Record()
-                case '11': Delete_Record()
-                case '12': Sort_Group_Records()
-                case '13': Import_Data()
-                case '14': Export_Data()
-                case '15': Search_Hospital()
-                case '16': Search_Provider()
-                case '17': Count_Department_Visits()
-                case '18': Find_Visit_Date_Range()
-                case '19': Logout()
+                case '1': createPatient()
+                case '2': createVisit()
+                case '3': addDiagnosis()
+                case '4': addRecommendation()
+                case '5': searchPatients()
+                case '6': searchFilter()
+                case '7': viewPatientHistory()
+                case '8': addPatientRecord()
+                case '9': updatePatientRecord()
+                case '10': editRecord()
+                case '11': deleteRecord()
+                case '12': sortGroupRecords()
+                case '13': importData()
+                case '14': exportData()
+                case '15': searchHospital()
+                case '16': searchProvider()
+                case '17': countDepartmentVisits()
+                case '18': findVisitDateRange()
+                case '19': logout()
                 case _: print('Please choose an available option.')
         except (mysql.connector.Error, ValueError, KeyError, OSError, csv.Error) as error:
             sq.db.rollback()
@@ -313,9 +313,9 @@ def menu():
 
 
 def main():
-    sq.Connect()
+    sq.connect()
     menu()
-    sq.Close()
+    sq.close()
 
 
 if __name__ == "__main__":
