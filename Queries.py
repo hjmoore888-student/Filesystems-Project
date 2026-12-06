@@ -5,7 +5,7 @@ db = None
 mycursor = None
 
 
-def Connect():
+def connect():
     global db, mycursor
     db = mysql.connector.connect(
         host="localhost",
@@ -16,23 +16,23 @@ def Connect():
     mycursor = db.cursor(dictionary=True)
 
 
-def Close():
+def close():
     db.rollback()
     mycursor.close()
     db.close()
 
 
-def Visit_Exists(visit_id):
-    mycursor.execute('SELECT VisitID FROM Visit WHERE VisitID = %s', (visit_id,))
+def visitExists(visitId):
+    mycursor.execute('SELECT VisitID FROM Visit WHERE VisitID = %s', (visitId,))
     return len(mycursor.fetchall()) > 0
 
 
-def Diagnosis_Exists(diagnosis_id):
-    mycursor.execute('SELECT DiagnosisID FROM Diagnosis WHERE DiagnosisID = %s', (diagnosis_id,))
+def diagnosisExists(diagnosisId):
+    mycursor.execute('SELECT DiagnosisID FROM Diagnosis WHERE DiagnosisID = %s', (diagnosisId,))
     return len(mycursor.fetchall()) > 0
 
 
-def Login(username, password):
+def login(username, password):
     mycursor.execute('SELECT SSN FROM Provider WHERE Username = %s AND BINARY Password = %s', (username, password))
     rows = mycursor.fetchall()
     if len(rows) == 1:
@@ -45,19 +45,21 @@ def Login(username, password):
     return None, None
 
 
-def Search_Patient(value):
+def searchPatients(q):
     mycursor.execute("""
-        SELECT Person.*, Person_Phone.PhoneNumber
+        SELECT Person.SSN AS ssn, Person.Name AS name, Person.DOB AS dob,
+               Person.Street AS street, Person.City AS city, Person.State AS state,
+               Person.Zip AS zip, Person_Phone.PhoneNumber AS phone
         FROM Person
         LEFT JOIN Person_Phone ON Person.SSN = Person_Phone.SSN
         WHERE Person.SSN NOT IN (SELECT SSN FROM Staff)
         AND Person.SSN NOT IN (SELECT SSN FROM Provider)
         AND (Person.SSN = %s OR Person.Name LIKE %s)
-        """, (value, '%' + value + '%'))
+        """, (q, '%' + q + '%'))
     return mycursor.fetchall()
 
 
-def Is_Patient(ssn):
+def isPatient(ssn):
     mycursor.execute("""
         SELECT SSN
         FROM Person
@@ -68,32 +70,32 @@ def Is_Patient(ssn):
     return len(mycursor.fetchall()) > 0
 
 
-def Add_Patient(name, dob, street, city, state, zip_code, ssn, phone):
-    mycursor.execute('INSERT INTO Person (Name, DOB, Street, City, State, Zip, SSN) VALUES (%s,%s,%s,%s,%s,%s,%s)', (name, dob, street, city, state, zip_code, ssn))
+def createPatient(name, dob, street, city, state, zip, ssn, phone):
+    mycursor.execute('INSERT INTO Person (Name, DOB, Street, City, State, Zip, SSN) VALUES (%s,%s,%s,%s,%s,%s,%s)', (name, dob, street, city, state, zip, ssn))
     if phone:
         mycursor.execute('INSERT INTO Person_Phone VALUES (%s,%s)', (ssn, phone))
     db.commit()
 
 
-def Add_Visit(visit_id, date, ssn, department, reason):
-    mycursor.execute('INSERT INTO Visit VALUES (%s,%s,%s,%s)', (visit_id,date,ssn,department))
-    mycursor.execute('INSERT INTO Visit_Reason VALUES (%s,%s)', (visit_id,reason))
+def createVisit(visitId, visitDate, ssn, departmentId, reasonForVisit):
+    mycursor.execute('INSERT INTO Visit VALUES (%s,%s,%s,%s)', (visitId,visitDate,ssn,departmentId))
+    mycursor.execute('INSERT INTO Visit_Reason VALUES (%s,%s)', (visitId,reasonForVisit))
     db.commit()
 
 
-def Add_Diagnosis(visit_id, diagnosis_id, name, description):
-    mycursor.execute('INSERT INTO Diagnosis VALUES (%s,%s,%s)', (diagnosis_id,name,description))
-    mycursor.execute('INSERT INTO Visit_Diagnosis VALUES (%s,%s)', (visit_id,diagnosis_id))
+def addDiagnosis(visitId, diagnosisId, name, description):
+    mycursor.execute('INSERT INTO Diagnosis VALUES (%s,%s,%s)', (diagnosisId,name,description))
+    mycursor.execute('INSERT INTO Visit_Diagnosis VALUES (%s,%s)', (visitId,diagnosisId))
     db.commit()
 
 
-def Add_Recommendation(diagnosis_id, recommendation_id, referral):
-    mycursor.execute('INSERT INTO Recommendation VALUES (%s,%s)', (diagnosis_id,recommendation_id))
-    mycursor.execute('INSERT INTO Recommendation_Referral VALUES (%s,%s,%s)', (diagnosis_id,recommendation_id,referral))
+def addRecommendation(diagnosisId, recommendationId, referral):
+    mycursor.execute('INSERT INTO Recommendation VALUES (%s,%s)', (diagnosisId,recommendationId))
+    mycursor.execute('INSERT INTO Recommendation_Referral VALUES (%s,%s,%s)', (diagnosisId,recommendationId,referral))
     db.commit()
 
 
-def Filter_Column(criteria):
+def filterColumn(criteria):
     if criteria == '1':
         return 'v.VisitDate'
     elif criteria == '2':
@@ -106,9 +108,12 @@ def Filter_Column(criteria):
         raise ValueError('Invalid criteria')
 
 
-def Search_Filter(criteria, value):
+def searchFilter(criteria, value):
     mycursor.execute("""
-        SELECT p.SSN, p.Name, v.VisitID, v.VisitDate, d.DiagnosisID, d.DiagnosisName, dep.DeptName, h.HospitalName
+        SELECT p.SSN AS ssn, p.Name AS name, v.VisitID AS visitId,
+               v.VisitDate AS visitDate, v.DepartmentID AS departmentId,
+               d.DiagnosisID AS diagnosisId, d.DiagnosisName AS diagnosisName,
+               dep.DeptName AS department, h.HospitalName AS hospitalName
         FROM Person p
         JOIN Visit v ON p.SSN=v.SSN
         LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
@@ -116,13 +121,18 @@ def Search_Filter(criteria, value):
         LEFT JOIN Department dep ON v.DepartmentID=dep.DepartmentID
         LEFT JOIN Department_Hospital dh ON dep.DepartmentID=dh.DepartmentID
         LEFT JOIN Hospital h ON dh.HospitalID=h.HospitalID
-        """ + ' WHERE ' + Filter_Column(criteria) + ' = %s', (value,))
+        """ + ' WHERE ' + filterColumn(criteria) + ' = %s', (value,))
     return mycursor.fetchall()
 
 
-def View_Patient_History(ssn):
+def viewPatientHistory(ssn):
     mycursor.execute("""
-        SELECT p.SSN,p.Name,v.VisitID,v.VisitDate,vr.ReasonForVisit,d.DiagnosisName,d.Description, r.RecommendationID,rr.Referral,dep.DeptName,h.HospitalName
+        SELECT p.SSN AS ssn, p.Name AS name, v.VisitID AS visitId,
+               v.VisitDate AS visitDate, v.DepartmentID AS departmentId,
+               vr.ReasonForVisit AS reasonForVisit, d.DiagnosisID AS diagnosisId,
+               d.DiagnosisName AS diagnosisName, d.Description AS description,
+               r.RecommendationID AS recommendationId, rr.Referral AS referral,
+               dep.DeptName AS department, h.HospitalName AS hospitalName
         FROM Person p
         JOIN Visit v ON p.SSN=v.SSN
         LEFT JOIN Visit_Reason vr ON v.VisitID=vr.VisitID
@@ -137,31 +147,31 @@ def View_Patient_History(ssn):
         ORDER BY v.VisitDate
         """, (ssn,))
     visits = mycursor.fetchall()
-    mycursor.execute('SELECT pr.* FROM Person p JOIN Patient_Records pr ON p.SSN=pr.SSN WHERE p.SSN=%s', (ssn,))
+    mycursor.execute('SELECT pr.RecordID AS recordId, pr.RecordDate AS recordDate, pr.Notes AS notes, pr.SSN AS ssn FROM Person p JOIN Patient_Records pr ON p.SSN=pr.SSN WHERE p.SSN=%s', (ssn,))
     records = mycursor.fetchall()
     return visits, records
 
 
-def Add_Patient_Record(record_id, date, notes, ssn):
-    if not Is_Patient(ssn):
+def addPatientRecord(recordId, recordDate, notes, ssn):
+    if not isPatient(ssn):
         raise ValueError('Patient not found')
-    mycursor.execute('INSERT INTO Patient_Records VALUES (%s,%s,%s,%s)', (record_id,date,notes,ssn))
+    mycursor.execute('INSERT INTO Patient_Records VALUES (%s,%s,%s,%s)', (recordId,recordDate,notes,ssn))
     db.commit()
 
 
-def Update_Patient_Record(staff_id, record_id, date, notes, login_ssn):
-    mycursor.execute('SELECT SSN FROM Staff WHERE StaffID=%s AND SSN=%s', (staff_id,login_ssn))
+def updatePatientRecord(staffId, recordId, recordDate, notes, loginSsn):
+    mycursor.execute('SELECT SSN FROM Staff WHERE StaffID=%s AND SSN=%s', (staffId,loginSsn))
     staff = mycursor.fetchall()
     if not staff:
         raise ValueError('Use your own staff ID')
-    mycursor.execute('UPDATE Patient_Records SET RecordDate=%s, Notes=%s WHERE RecordID=%s', (date,notes,record_id))
-    mycursor.execute('INSERT INTO StaffUpdatesRecord VALUES (%s,%s) ON DUPLICATE KEY UPDATE RecordID=RecordID', (login_ssn,record_id))
+    mycursor.execute('UPDATE Patient_Records SET RecordDate=%s, Notes=%s WHERE RecordID=%s', (recordDate,notes,recordId))
+    mycursor.execute('INSERT INTO StaffUpdatesRecord VALUES (%s,%s) ON DUPLICATE KEY UPDATE RecordID=RecordID', (loginSsn,recordId))
     db.commit()
 
 
-def Edit_Record(choice, identifier, attribute, value, staff_ssn=None):
+def editRecord(choice, identifier, attribute, value, staffSsn=None):
     if choice == '1':
-        if not Is_Patient(identifier):
+        if not isPatient(identifier):
             raise ValueError('Patient not found')
         if attribute not in ('Name', 'DOB', 'Street', 'City', 'State', 'Zip'):
             raise ValueError('Invalid attribute')
@@ -178,15 +188,15 @@ def Edit_Record(choice, identifier, attribute, value, staff_ssn=None):
         if attribute not in ('RecordDate', 'Notes'):
             raise ValueError('Invalid attribute')
         mycursor.execute('UPDATE Patient_Records SET ' + attribute + ' = %s WHERE RecordID = %s', (value, identifier))
-        mycursor.execute('INSERT INTO StaffUpdatesRecord VALUES (%s,%s) ON DUPLICATE KEY UPDATE RecordID=RecordID', (staff_ssn, identifier))
+        mycursor.execute('INSERT INTO StaffUpdatesRecord VALUES (%s,%s) ON DUPLICATE KEY UPDATE RecordID=RecordID', (staffSsn, identifier))
     else:
         raise ValueError('Invalid record type')
     db.commit()
 
 
-def Delete_Record(choice, identifier):
+def deleteRecord(choice, identifier):
     if choice == '1':
-        if not Is_Patient(identifier):
+        if not isPatient(identifier):
             raise ValueError('Patient not found')
         mycursor.execute('DELETE FROM StaffUpdatesRecord WHERE RecordID IN (SELECT RecordID FROM Patient_Records WHERE SSN=%s)', (identifier,))
         mycursor.execute('DELETE FROM Visit_Reason WHERE VisitID IN (SELECT VisitID FROM Visit WHERE SSN=%s)', (identifier,))
@@ -212,8 +222,8 @@ def Delete_Record(choice, identifier):
     db.commit()
 
 
-def Sort_Group_Records(criteria, group):
-    column = Filter_Column(criteria)
+def sortGroupRecords(criteria, group):
+    column = filterColumn(criteria)
     if group:
         mycursor.execute('SELECT ' + column + ' AS GroupValue, COUNT(DISTINCT v.VisitID) AS VisitCount ' + """
             FROM Person p
@@ -226,7 +236,10 @@ def Sort_Group_Records(criteria, group):
             """ + ' GROUP BY ' + column)
         return mycursor.fetchall()
     mycursor.execute("""
-        SELECT p.SSN, p.Name, v.VisitID, v.VisitDate, d.DiagnosisID, d.DiagnosisName, dep.DeptName, h.HospitalName
+        SELECT p.SSN AS ssn, p.Name AS name, v.VisitID AS visitId,
+               v.VisitDate AS visitDate, v.DepartmentID AS departmentId,
+               d.DiagnosisID AS diagnosisId, d.DiagnosisName AS diagnosisName,
+               dep.DeptName AS department, h.HospitalName AS hospitalName
         FROM Person p
         JOIN Visit v ON p.SSN=v.SSN
         LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
@@ -238,7 +251,7 @@ def Sort_Group_Records(criteria, group):
     return mycursor.fetchall()
 
 
-def Import_Data(rows):
+def importData(rows):
     for row in rows:
         mycursor.execute('INSERT INTO Person (SSN,Name,DOB,Street,City,State,Zip) VALUES (%s,%s,%s,%s,%s,%s,%s)', (row['SSN'], row['Name'], row['DOB'], row['Street'], row['City'], row['State'], row['Zip']))
         mycursor.execute('INSERT INTO Visit VALUES (%s,%s,%s,%s)', (row['VisitID'], row['VisitDate'], row['SSN'], row['DepartmentID']))
@@ -248,9 +261,12 @@ def Import_Data(rows):
     db.commit()
 
 
-def Export_Data(ssn='', visit_id=''):
+def exportData(ssn='', visitId=''):
     mycursor.execute("""
-        SELECT p.SSN, p.Name, v.VisitID, v.VisitDate, d.DiagnosisID, d.DiagnosisName, dep.DeptName, h.HospitalName
+        SELECT p.SSN AS ssn, p.Name AS name, v.VisitID AS visitId,
+               v.VisitDate AS visitDate, v.DepartmentID AS departmentId,
+               d.DiagnosisID AS diagnosisId, d.DiagnosisName AS diagnosisName,
+               dep.DeptName AS department, h.HospitalName AS hospitalName
         FROM Person p
         JOIN Visit v ON p.SSN=v.SSN
         LEFT JOIN Visit_Diagnosis vd ON v.VisitID=vd.VisitID
@@ -260,11 +276,11 @@ def Export_Data(ssn='', visit_id=''):
         LEFT JOIN Hospital h ON dh.HospitalID=h.HospitalID
         WHERE (%s = '' OR p.SSN = %s)
         AND (%s = '' OR v.VisitID = %s)
-        """, (ssn,ssn,visit_id,visit_id))
+        """, (ssn,ssn,visitId,visitId))
     return mycursor.fetchall()
 
 
-def Search_Hospital(value):
+def searchHospital(value):
     mycursor.execute("""
         SELECT h.HospitalID,h.HospitalName,d.DepartmentID,d.DeptName
         FROM Hospital h
@@ -275,7 +291,7 @@ def Search_Hospital(value):
     return mycursor.fetchall()
 
 
-def Search_Provider(value):
+def searchProvider(value):
     mycursor.execute("""
         SELECT p.Name,pr.ProviderID,pr.Specialty,d.DeptName
         FROM Provider pr
@@ -286,7 +302,7 @@ def Search_Provider(value):
     return mycursor.fetchall()
 
 
-def Count_Department_Visits(department='', hospital=''):
+def countDepartmentVisits(departmentId='', hospitalId=''):
     mycursor.execute("""
         SELECT d.DepartmentID,d.DeptName,COUNT(v.VisitID) AS NumberOfVisits
         FROM Department d
@@ -295,11 +311,11 @@ def Count_Department_Visits(department='', hospital=''):
         FROM Department_Hospital dh
         WHERE dh.DepartmentID=d.DepartmentID AND dh.HospitalID=%s))
         GROUP BY d.DepartmentID,d.DeptName
-        """, (department,department,hospital,hospital))
+        """, (departmentId,departmentId,hospitalId,hospitalId))
     return mycursor.fetchall()
 
 
-def Find_Visit_Date_Range(ssn):
+def findVisitDateRange(ssn):
     mycursor.execute("""
         SELECT MIN(v.VisitDate) AS FirstVisit, MAX(v.VisitDate) AS LastVisit
         FROM Person p
@@ -307,3 +323,92 @@ def Find_Visit_Date_Range(ssn):
         WHERE p.SSN=%s
         """, (ssn,))
     return mycursor.fetchall()
+
+
+def getPatient(ssn):
+    mycursor.execute('SELECT SSN AS ssn, Name AS name, DOB AS dob, Street AS street, City AS city, State AS state, Zip AS zip FROM Person WHERE SSN=%s', (ssn,))
+    patient = mycursor.fetchone()
+    patient['dob'] = str(patient['dob'])
+    mycursor.execute('SELECT PhoneNumber FROM Person_Phone WHERE SSN=%s ORDER BY PhoneNumber', (ssn,))
+    patient['phones'] = [row['PhoneNumber'] for row in mycursor.fetchall()]
+    mycursor.execute('SELECT Notes FROM Patient_Records WHERE SSN=%s ORDER BY RecordDate DESC, RecordID DESC LIMIT 1', (ssn,))
+    record = mycursor.fetchone()
+    patient['notes'] = record['Notes'] if record else ''
+    return patient
+
+
+def savePatient(p, new):
+    ssn = p['ssn']
+    if new:
+        mycursor.execute('INSERT INTO Person (Name,DOB,Street,City,State,Zip,SSN) VALUES (%s,%s,%s,%s,%s,%s,%s)', (p['name'],p['dob'],p['street'],p['city'],p['state'],p['zip'],ssn))
+    else:
+        mycursor.execute('UPDATE Person SET Name=%s,DOB=%s,Street=%s,City=%s,State=%s,Zip=%s WHERE SSN=%s', (p['name'],p['dob'],p['street'],p['city'],p['state'],p['zip'],ssn))
+    # The form edits only the first phone number.
+    mycursor.execute('SELECT PhoneNumber FROM Person_Phone WHERE SSN=%s ORDER BY PhoneNumber LIMIT 1', (ssn,))
+    phone = mycursor.fetchone()
+    if phone:
+        mycursor.execute('DELETE FROM Person_Phone WHERE SSN=%s AND PhoneNumber=%s', (ssn,phone['PhoneNumber']))
+    for phone in p['phones']:
+        mycursor.execute('INSERT IGNORE INTO Person_Phone VALUES (%s,%s)', (ssn,phone))
+    mycursor.execute('SELECT RecordID, Notes FROM Patient_Records WHERE SSN=%s ORDER BY RecordDate DESC, RecordID DESC LIMIT 1', (ssn,))
+    record = mycursor.fetchone()
+    if p['notes'] != (record['Notes'] if record else ''):
+        mycursor.execute('SELECT COALESCE(MAX(RecordID),0)+1 AS id FROM Patient_Records')
+        recordId = mycursor.fetchone()['id']
+        mycursor.execute('INSERT INTO Patient_Records VALUES (%s,CURDATE(),%s,%s)', (recordId,p['notes'],ssn))
+    db.commit()
+    return getPatient(ssn)
+
+
+def getDiagnoses():
+    mycursor.execute('SELECT DiagnosisID AS id, DiagnosisName AS name, Description AS description FROM Diagnosis')
+    return mycursor.fetchall()
+
+
+def getDepartments():
+    mycursor.execute('SELECT DepartmentID AS id, DeptName AS name FROM Department')
+    return mycursor.fetchall()
+
+
+def getVisit(visitId):
+    mycursor.execute('''SELECT v.VisitID AS visitId, v.SSN AS ssn, p.Name AS name,
+        v.VisitDate AS visitDate, v.DepartmentID AS departmentId, d.DeptName AS department
+        FROM Visit v JOIN Person p ON v.SSN=p.SSN
+        LEFT JOIN Department d ON v.DepartmentID=d.DepartmentID WHERE v.VisitID=%s''', (visitId,))
+    visit = mycursor.fetchone()
+    visit['visitDate'] = str(visit['visitDate'])
+    mycursor.execute('SELECT ReasonForVisit FROM Visit_Reason WHERE VisitID=%s', (visitId,))
+    visit['reasons'] = [row['ReasonForVisit'] for row in mycursor.fetchall()]
+    mycursor.execute('''SELECT d.DiagnosisID AS id, d.DiagnosisName AS name FROM Diagnosis d
+        JOIN Visit_Diagnosis vd ON d.DiagnosisID=vd.DiagnosisID WHERE vd.VisitID=%s''', (visitId,))
+    visit['diagnoses'] = mycursor.fetchall()
+    mycursor.execute('''SELECT DISTINCT rr.Referral FROM Recommendation_Referral rr
+        JOIN Visit_Diagnosis vd ON rr.DiagnosisID=vd.DiagnosisID WHERE vd.VisitID=%s''', (visitId,))
+    visit['recommendations'] = [row['Referral'] for row in mycursor.fetchall()]
+    return visit
+
+
+def getVisitsForPatient(ssn):
+    mycursor.execute('SELECT VisitID FROM Visit WHERE SSN=%s', (ssn,))
+    rows = mycursor.fetchall()
+    visits = []
+    for row in rows:
+        visits.append(getVisit(row['VisitID']))
+    return visits
+
+
+def saveVisit(v, visitId=None):
+    if visitId is None:
+        mycursor.execute('SELECT COALESCE(MAX(VisitID),0)+1 AS id FROM Visit')
+        visitId = mycursor.fetchone()['id']
+        mycursor.execute('INSERT INTO Visit VALUES (%s,%s,%s,%s)', (visitId,v['visitDate'],v['ssn'],v['departmentId']))
+    else:
+        mycursor.execute('UPDATE Visit SET VisitDate=%s, DepartmentID=%s WHERE VisitID=%s', (v['visitDate'],v['departmentId'],visitId))
+        mycursor.execute('DELETE FROM Visit_Reason WHERE VisitID=%s', (visitId,))
+        mycursor.execute('DELETE FROM Visit_Diagnosis WHERE VisitID=%s', (visitId,))
+    for reason in v['reasons']:
+        mycursor.execute('INSERT INTO Visit_Reason VALUES (%s,%s)', (visitId,reason))
+    for diagnosis in v['diagnoses']:
+        mycursor.execute('INSERT INTO Visit_Diagnosis VALUES (%s,%s)', (visitId,diagnosis['id']))
+    db.commit()
+    return getVisit(visitId)
