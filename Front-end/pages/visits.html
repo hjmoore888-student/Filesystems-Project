@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link href="../css/style.css" rel="stylesheet" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visits</title>
+</head>
+<body>
+    <div class="container">
+        <div class="midbox">
+            <h2 id="title">Visits</h2>
+
+            <form id="visitForm">
+                <div class="login">
+                    <label for="visitSelect"><b>Select a Visit</b></label>
+                    <select id="visitSelect" required></select>
+                    <p id="message"></p>
+                    <button type="submit" id="openBtn">Open Visit</button>
+                    <button type="button" onclick="window.location.href='patient.html'">Back</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../scripts/api.js"></script>
+    <script src="../scripts/visits.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link href="../css/style.css" rel="stylesheet" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient</title>
+</head>
+<body>
+<div class="container">
+    <div class="base" data-mode="view">
+        <div class="left-col">
+            <div class="User-Info">
+                <label for="name">Name</label>            <input type="text" id="name">
+                <label for="ssn">SSN</label>              <input type="text" id="ssn">
+                <label for="dob">Date of Birth</label>    <input type="text" id="dob" placeholder="YYYY-MM-DD">
+                <label for="phone">Primary Phone</label>  <input type="text" id="phone">
+                <label for="street">Street</label>        <input type="text" id="street">
+                <label for="city">City</label>            <input type="text" id="city">
+                <label for="state">State</label>          <input type="text" id="state" maxlength="2">
+                <label for="zip">Zip</label>              <input type="text" id="zip">
+            </div>
+            <div class="selection">
+                <button type="button" id="addVisit">Add Visit</button>
+                <button type="button" id="viewVisits">View Visits</button>
+            </div>
+        </div>
+
+        <div class="right-col">
+            <button type="button" class="edit-btn" id="editBtn">Edit</button>
+            <textarea class="notes" id="notes" placeholder="Notes"></textarea>
+            <button type="button" onclick="window.location.href='select.html'">Back</button>
+        </div>
+    </div>
+</div>
+<script src="../scripts/api.js"></script>
+<script src="../scripts/patient.js"></script>
+</body>
+</html>

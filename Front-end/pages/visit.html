@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link href="../css/style.css" rel="stylesheet" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visit</title>
+</head>
+<body>
+    <div class="container">
+        <div class="base visit-grid" data-mode="edit">
+
+            <div class="left-col">
+                <div class="User-Info">
+                    <label for="name">Name</label>              <input type="text" id="name" readonly tabindex="-1">
+                    <label for="visitId">Visit ID</label>       <input type="text" id="visitId" readonly tabindex="-1">
+                    <label for="visitDate">Visit Date</label>  <input type="text" id="visitDate" placeholder="YYYY-MM-DD">
+                    <label for="department">Department</label> <select id="department"></select>
+                </div>
+            </div>
+
+            <div class="right-col">
+                <div class="field">
+                    <label class="label" for="reason">Reason for Visit</label>
+                    <textarea class="notes" id="reason" placeholder="Reason for Visit" readonly></textarea>
+                    <button type="button" class="edit-btn" id="editReason">Edit</button>
+                </div>
+                <div class="field">
+                    <label class="label" for="diagnosis">Diagnosis</label>
+                    <textarea class="notes" id="diagnosis" placeholder="Diagnosis" readonly></textarea>
+                    <button type="button" class="edit-btn" id="editDiagnosis">Edit</button>
+                </div>
+            </div>
+
+            <label class="label" for="recommendations">Recommendations</label>
+            <textarea class="notes wide" id="recommendations" placeholder="Recommendations" readonly></textarea>
+
+            <div class="selection wide">
+                <button type="button" id="backBtn">Back</button>
+                <button type="button" id="cancelBtn">Cancel</button>
+                <button type="button" id="saveBtn">Save</button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Popup for editing the diagnosis -->
+    <dialog id="diagnosisDialog">
+        <div class="modal-grid">
+            <label for="dVisitId">Visit ID</label>
+            <input type="text" id="dVisitId" readonly tabindex="-1">
+            <label for="dDiagnosisName">Diagnosis Name</label>
+            <select id="dDiagnosisName"></select>
+            <label for="dDiagnosisId">Diagnosis ID</label>
+            <input type="text" id="dDiagnosisId" readonly tabindex="-1">
+            <label for="dDescription">Description</label>
+            <textarea id="dDescription" readonly></textarea>
+        </div>
+        <div class="modal-actions">
+            <button type="button" id="dCancel">Cancel</button>
+            <button type="button" id="dSave">Save</button>
+        </div>
+    </dialog>
+
+    <script src="../scripts/api.js"></script>
+    <script src="../scripts/visit.js"></script>
+</body>
+</html>
