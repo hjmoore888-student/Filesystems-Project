@@ -314,11 +314,9 @@ def menu():
 
 def main():
     sq.Connect()
-    try:
-        menu()
-    finally:
-        sq.Close()
+    menu()
+    sq.Close()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
